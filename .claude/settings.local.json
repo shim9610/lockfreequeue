@@ -1,0 +1,39 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cargo test:*)",
+      "Bash(cargo run:*)",
+      "Bash(gcc --version)",
+      "Bash(cc --version)",
+      "Bash(clang --version)",
+      "Bash(pacman:*)",
+      "Bash(where.exe gcc:*)",
+      "Bash(where.exe cl:*)",
+      "Read(//c/msys64/usr/bin/**)",
+      "Read(//c/tools/msys64/usr/bin/**)",
+      "Read(//c/Program Files/**)",
+      "Bash(echo $MSYSTEM)",
+      "Read(//usr/bin/**)",
+      "Read(//mingw64/**)",
+      "Read(//c//**)",
+      "Bash(choco install:*)",
+      "Read(//c/msys64/mingw64/bin/**)",
+      "Read(//c/tools/msys2/mingw64/bin/**)",
+      "Read(//c/msys2/mingw64/bin/**)",
+      "Bash(find /c -maxdepth 4 -name gcc.exe)",
+      "Bash(export PATH=\"/c/msys64/mingw64/bin:$PATH\")",
+      "Bash(make bench:*)",
+      "Bash(export PATH=\"/c/msys64/mingw64/bin:/c/msys64/usr/bin:$PATH\")",
+      "Bash(gcc -std=c11 -O3 -Wall -Wextra -pthread -o bench bench_main.c)",
+      "Bash(./bench.exe)",
+      "Bash(C/bench.exe)",
+      "Bash(ls:*)",
+      "Bash(/c/git/lockfreequeue/C/bench.exe)",
+      "Bash(gcc -std=c11 -O3 -Wall -Wextra -pthread -o /c/git/lockfreequeue/C/bench /c/git/lockfreequeue/C/bench_main.c)",
+      "Bash(taskkill //F //IM bench.exe)",
+      "Bash(echo \"EXIT: $?\")",
+      "Bash(python -c \"import matplotlib\")",
+      "Bash(pip install:*)"
+    ]
+  }
+}
