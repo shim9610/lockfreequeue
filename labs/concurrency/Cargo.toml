@@ -1,0 +1,27 @@
+[package]
+name = "concurrency-lab"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Keep the original SPSC experiment and its dependencies unchanged.
+[workspace]
+
+[dependencies]
+crossbeam-epoch = { git = "https://github.com/crossbeam-rs/crossbeam", rev = "099d0469efcfacb32527bd9451a4fb62586ae537" }
+crossbeam-skiplist = { git = "https://github.com/crossbeam-rs/crossbeam", rev = "099d0469efcfacb32527bd9451a4fb62586ae537" }
+
+[features]
+broken-demo = []
+
+[[bin]]
+name = "broken_spsc"
+path = "src/bin/broken_spsc.rs"
+required-features = ["broken-demo"]
+
+[profile.release]
+lto = true
+codegen-units = 1
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"

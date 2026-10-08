@@ -1,0 +1,67 @@
+    Checking crossbeam-skiplist v0.1.3 (https://github.com/crossbeam-rs/crossbeam?rev=099d0469efcfacb32527bd9451a4fb62586ae537#099d0469)
+    Checking concurrency-lab v0.1.0 (/workspace/lockfreequeue/labs/concurrency)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.78s
+   Compiling crossbeam-skiplist v0.1.3 (https://github.com/crossbeam-rs/crossbeam?rev=099d0469efcfacb32527bd9451a4fb62586ae537#099d0469)
+   Compiling concurrency-lab v0.1.0 (/workspace/lockfreequeue/labs/concurrency)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.80s
+     Running unittests src/lib.rs (/workspace/skipmap-lab/target/stable/debug/deps/concurrency_lab-47482850a518b702)
+
+running 2 tests
+test mpsc::tests::sequence_numbers_cross_usize_wrap ... ok
+test mpsc::tests::a_later_publication_does_not_expose_an_unwritten_slot ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/list_walkthrough.rs (/workspace/skipmap-lab/target/stable/debug/deps/list_walkthrough-bacd1699f131d79b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/lost_update.rs (/workspace/skipmap-lab/target/stable/debug/deps/lost_update-5ccf6bce0611e095)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/queue_bench.rs (/workspace/skipmap-lab/target/stable/debug/deps/queue_bench-adce4ebf8b7c2251)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/skipmap_leak.rs (/workspace/skipmap-lab/target/stable/debug/deps/skipmap_leak-2fc9f842c57037b5)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/correctness.rs (/workspace/skipmap-lab/target/stable/debug/deps/correctness-933e60d430b170a5)
+
+running 12 tests
+test marked_interior_node_is_eventually_reclaimed_by_clear ... ok
+test list_separates_mark_unlink_retire_and_finalize ... ok
+test mpsc_full_empty_reuse_and_returned_ownership ... ok
+test mpsc_consumer_can_be_dropped_before_producers ... ok
+test entries_can_outlive_guard_and_list_and_move_threads ... ok
+test queues_support_zero_sized_values ... ok
+test list_concurrent_push_read_mark_unlink_and_clear ... ok
+test rejects_a_guard_from_another_collector - should panic ... ok
+test spsc_full_empty_reuse_and_drop ... ok
+test mpsc_many_producers_larger_ring ... ok
+test mpsc_many_producers_tiny_ring ... ok
+test spsc_concurrent_fifo ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.01s
+     Running `/workspace/skipmap-lab/target/stable/debug/list_walkthrough`
+linked: ["A", "B"]
+marked A; visible: ["B"]
+unlinked A; Entry still reads A; counts=(2, 0, 0)
+Entry released; Guard still reads A; counts=(2, 1, 0)
+clear detached B too; pinned counts=(2, 2, 0)
+collector drained: (2, 2, 2)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.01s
+     Running `/workspace/skipmap-lab/target/stable/debug/lost_update`
+attempted=2 published=1 surviving_value=11

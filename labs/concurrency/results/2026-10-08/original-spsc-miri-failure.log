@@ -1,0 +1,37 @@
+   Compiling rtrb v0.3.2
+   Compiling lockfreequeue v0.1.0 (/workspace/lockfreequeue)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.27s
+     Running unittests src/main.rs (/workspace/skipmap-lab/target/queue-original-miri/miri/x86_64-unknown-linux-gnu/debug/build/lockfreequeue/f235ae6a7f010780/out/lockfreequeue-f235ae6a7f010780)
+
+running 1 test
+test tests::static_cached ... error: Undefined Behavior: attempting a write access using <132407> at alloc41818[0x0], but that tag only grants SharedReadOnly permission for this location
+   --> src/queue.rs:228:22
+    |
+228 |             unsafe { self.inner.buf.ptr().add(tail as usize).write(MaybeUninit::new(data)); }
+    |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this error occurs as part of an access at alloc41818[0x0..0x8]
+    |
+    = help: this indicates a potential bug in the program: it performed an invalid operation, but the Stacked Borrows rules it violated are still experimental
+    = help: see https://github.com/rust-lang/unsafe-code-guidelines/blob/master/wip/stacked-borrows.md for further information
+help: <132407> was created by a SharedReadOnly retag at offsets [0x0..0x200]
+   --> src/buffer.rs:29:44
+    |
+ 29 |     fn ptr(&self) -> *mut MaybeUninit<T> { self.0.as_ptr() as *mut _ }
+    |                                            ^^^^^^^^^^^^^^^
+    = note: this is on thread `tests::static_c`
+    = note: stack backtrace:
+            0: queue::cached::Producer::<u64, buffer::Static<u64, 64>>::push
+                at src/queue.rs:228:22: 228:91
+            1: tests::static_cached
+                at src/main.rs:197:45: 197:54
+            2: tests::static_cached::{closure#0}
+                at src/main.rs:194:23: 194:23
+
+note: some details are omitted, run with `MIRIFLAGS=-Zmiri-backtrace=full` for a verbose backtrace
+
+error: aborting due to 1 previous error
+
+error: test failed, to rerun pass `--bin lockfreequeue`
+
+Caused by:
+  process didn't exit successfully: `/workspace/skipmap-lab/rustup/toolchains/nightly-2026-10-06-x86_64-unknown-linux-gnu/bin/cargo-miri runner /workspace/skipmap-lab/target/queue-original-miri/miri/x86_64-unknown-linux-gnu/debug/build/lockfreequeue/f235ae6a7f010780/out/lockfreequeue-f235ae6a7f010780 'tests::static_cached' --exact` (exit status: 1)
+note: test exited abnormally; to see the full output pass --no-capture to the harness.
