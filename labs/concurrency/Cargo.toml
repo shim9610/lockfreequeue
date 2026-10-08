@@ -7,10 +7,6 @@ publish = false
 # Keep the original SPSC experiment and its dependencies unchanged.
 [workspace]
 
-[dependencies]
-crossbeam-epoch = { git = "https://github.com/crossbeam-rs/crossbeam", rev = "099d0469efcfacb32527bd9451a4fb62586ae537" }
-crossbeam-skiplist = { git = "https://github.com/crossbeam-rs/crossbeam", rev = "099d0469efcfacb32527bd9451a4fb62586ae537" }
-
 [features]
 broken-demo = []
 

@@ -8,17 +8,17 @@
 - cgroup CPU quota: `400000 100000` = 약 4 CPU 분량. 스레드 고정 없음.
 - Native: rustc 1.99.0 (`b940084d7`, LLVM 23.1.1).
 - Miri: nightly-2026-10-06, rustc 1.101.0-nightly (`ea137335b`, LLVM 23.1.3).
-- Epoch dependency: `099d0469efcfacb32527bd9451a4fb62586ae537`, 자체 collector 사용.
+- 외부 의존성 없음. `cargo tree --locked` 결과는 `concurrency-lab` 한 패키지다.
 
 ## 검증 결과
 
 | 검사 | 결과 |
 | --- | --- |
 | 기존 루트 `cargo test --locked` | 기존 테스트 8개 통과 |
-| 새 패키지 native tests | unit 2개 + integration 12개 = 14개 통과 |
-| 새 패키지 Miri | 같은 14개 통과 |
+| 새 패키지 native tests | unit 4개 + integration 13개 = 17개 통과 |
+| 새 패키지 Miri | 같은 17개 통과 |
 | `list_walkthrough` | native/Miri 모두 할당 2, 회수 예약 2, 실제 소멸 2 |
-| `skipmap_leak` | 원본/clear 모두 `missing=[6]`, clear+cleanup은 `missing=[]` |
+| `delivery_check 100000 4` | SPSC 10만 개, MPSC 40만 개: 누락·중복·범위 밖 값 0 |
 | `lost_update` | native에서 생산 2회 시도 → published 1, 의도한 오류 재현 |
 | `broken_spsc` | Miri에서 non-atomic write 간 data race 검출, **예상한 실패** |
 | Clippy | 모든 target/feature, `-D warnings` 통과 |
@@ -34,12 +34,14 @@ ASan/TSan/Loom 및 다른 CPU 아키텍처 검증은 이 실험에서 실행하�
 - 삭제 표시/연결 해제/회수 예약/소멸의 구분, pinned borrow와 Entry의 서로 다른 수명.
 - Entry 복제, 다른 스레드로 이동, List보다 오래 사는 Entry.
 - 삽입/순회/삭제 표시/help/clear가 겹칠 때 소멸 누락·중복 없음.
-- private collector를 사용하며 다른 collector의 Guard는 거부.
+- 리스트별 ReadDomain을 사용하며 다른 domain의 Guard는 거부.
+- 다른 스레드가 clear해도 기존 Guard로 빌린 값은 마지막 읽기까지 유효.
 - MPSC 4생산자, 작은/큰 버퍼, 모든 ID의 누락·중복 및 생산자별 순서 검사.
 - full일 때 값 반환, wraparound, ZST, 남은 비-Copy 값과 핸들의 파괴 순서.
 - 먼저 예약한 생산자가 멈추고 뒤 생산자가 공개했을 때 `Pending` 처리.
 
-실행 로그는 [결과 디렉터리](results/2026-10-08/)에 있다.
+현재 std-only 구현의 실행 로그는 [결과 디렉터리](results/2026-10-08-std/)에 있다.
+`results/2026-10-08/`의 나머지 로그는 이전 구현과 원본 큐 검사의 기록이다.
 
 ## 기존 구현에서 별도로 확인한 것
 
@@ -67,46 +69,71 @@ MIRIFLAGS='-Zmiri-strict-provenance' \
   cargo +nightly-2026-10-06 miri test --locked tests::static_cached -- --exact
 ```
 
-## 정상 구현 사이의 성능 비교
+## 전송 검사
 
 ```sh
-cd labs/concurrency
+cargo run --locked --release --bin delivery_check -- 100000 4
+```
+
+u64 상위 4비트는 생산자 ID, 하위 60비트는 `0..target`의 카운터다. 수신 총수만 세면
+누락과 중복이 상쇄될 수 있으므로 각 카운터의 도착 여부도 기록한다. 정상 SPSC와 MPSC는
+누락·중복 0이었다. atomic payload로 실행한 잘못된 다중 생산자 모델의 이번 결과는 다음과 같다.
+
+| 생산자 | 수신 | 고유 값 | 누락 | 중복 |
+| --- | ---: | ---: | ---: | ---: |
+| 0 | 27432 | 26856 | 73144 | 576 |
+| 1 | 28335 | 27281 | 72719 | 1054 |
+| 2 | 28711 | 27749 | 72251 | 962 |
+| 3 | 27849 | 27184 | 72816 | 665 |
+
+[원본 출력](results/2026-10-08-std/delivery-check.log). 오류 모델의 수치는 실행 순서에 따라 달라진다.
+실제 비원자 payload를 경쟁해서 쓰는 코드는 UB이므로 이 모델을 그 코드의 정확한 손실률이나 속도로 해석하지 않는다.
+
+## 계측 점검과 성능 비교
+
+```sh
 cargo run --locked --release --bin queue_bench -- --items 3000000 --rounds 5
 ```
 
-각 케이스마다 **총 300만 u64**를 소비자 한 명에게 넘긴다. 2P/4P는 동일 총량을 생산자에게 나눠 준다.
-할당 슬롯은 1024개다. SPSC의 usable capacity는 1023, MPSC는 1024이며 CSV에 기록했다.
-케이스별 워밍업 후 5회 측정하고 실행 순서를 회전시켰다. 아래 값은 중앙값이다.
-최종 측정은 컴파일·Miri 검사와 동시에 실행하지 않았다.
+기존 CSV 20개 행과 새 CSV 30개 행의 환산을 확인했으며, 반올림 오차 외의 불일치는 없었다.
+`백만 항목/초 = items / seconds / 1e6`, `ns/항목 = seconds * 1e9 / items`다.
+예를 들어 기존 SPSC의 141.273 백만 항목/초와 7.078 ns/항목은 같은 측정의 역수 표현이다.
+ns/항목은 총 경과 시간을 나눈 평균 비용이며 개별 항목의 지연 시간을 추적한 값은 아니다.
 
-| 구현 | 생산자 | 백만 항목/초 | ns/항목 | 관측 ns/항목 범위 |
-| --- | ---: | ---: | ---: | ---: |
-| SPSC cached/masked | 1 | 141.273 | 7.078 | 5.330–8.402 |
-| MPSC sequence ring | 1 | 7.402 | 135.103 | 128.792–136.159 |
-| MPSC sequence ring | 2 | 6.723 | 148.743 | 123.728–153.130 |
-| MPSC sequence ring | 4 | 5.911 | 169.186 | 168.060–175.810 |
+이전 코드는 `Instant::now()` 다음에 시작 barrier를 기다려 준비 지연을 포함할 수 있었다.
+수정본은 모든 생산자의 준비 완료를 기다린 **뒤** 타이머와 시작 신호를 건다.
+타이밍 변경만으로 구현 간 성능 차이가 없어지지는 않았다. 같은 스레드에서 push/pop을 번갈아
+수행하는 대조군도 추가했다. 큐 알고리즘 자체는 변경하지 않았다.
 
-[20회 원본 측정 CSV](results/2026-10-08/queue-bench.csv).
+각 케이스는 총 300만 u64를 처리한다. 2P/4P는 같은 총량을 나눈다. 할당 슬롯은 1024개이며
+사용 가능한 슬롯은 SPSC 1023, MPSC 1024개다. 워밍업 후 순서를 회전하여 5회 측정했다.
+컴파일·Miri·전송 검사와 동시에 측정하지 않았다. 아래는 중앙값과 전체 범위다.
 
-한 항목의 생산부터 소비까지를 1회로 센다. push/pop을 각각 1회로 세는 ops/sec가 아니다.
-측정에는 시작 barrier, 실패 시 재시도, consumer checksum 비용이 들어간다.
-할당, 스레드 생성, 종료 join/Drop은 측정 구간 밖이다. checksum은 간단한 실행 확인이고,
-정확한 중복·누락 검사는 별도 correctness 테스트의 seen 배열로 수행한다.
+| 실행 | 구현 | 생산자 | 백만 항목/초 | ns/항목 | ns/항목 범위 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 스레드 간 | SPSC cached/masked | 1 | 345.023 | 2.898 | 2.881–3.051 |
+| 스레드 간 | MPSC sequence ring | 1 | 7.223 | 138.443 | 14.482–140.359 |
+| 스레드 간 | MPSC sequence ring | 2 | 10.335 | 96.755 | 83.633–140.628 |
+| 스레드 간 | MPSC sequence ring | 4 | 5.431 | 184.122 | 172.633–189.677 |
+| 같은 스레드 | SPSC cached/masked | 1 | 415.728 | 2.405 | 2.395–2.429 |
+| 같은 스레드 | MPSC sequence ring | 1 | 73.778 | 13.554 | 13.510–13.883 |
 
-이 수치는 CAS 한 명령의 비용을 분리해서 측정한 것이 아니다. 슬롯별 sequence, 메모리 배치,
-공개/재사용 프로토콜, 경합, 스케줄링까지 함께 바뀐다. 동일 슬롯 수라도 MPSC의 메타데이터 때문에
-메모리 사용량은 더 많다. 특히 4생산자+1소비자는 이 VM의 CPU quota보다 실행 스레드가 많다.
-따라서 이 결과를 모든 MPSC의 일반적인 비용이나 다른 PC에서의 수치로 단정하지 않는다.
-다른 환경에서는 동일 명령으로 다시 측정한다.
+[30회 측정 CSV](results/2026-10-08-std/queue-bench.csv), [이전 CSV](results/2026-10-08/queue-bench.csv).
+특히 MPSC 1P의 스레드 간 전송은 실행별 편차가 크다. 이 VM의 한 번의 중앙값을 고정적인 비용으로
+보면 안 된다. 캐시 일관성·스케줄링·슬롯 프로토콜 중 어느 요인이 얼마나 기여했는지는 분리해 확정하지 않았다.
 
-## 오류 재현
+한 항목의 push+pop을 한 번의 전송으로 센다. 실패 재시도와 소비자 checksum, 시작 신호 전달은 포함한다.
+할당·스레드 생성·준비 barrier·종료 join/Drop은 제외한다. 정확한 도착 여부를 기록하는 검사는 별도로 실행한다.
+같은 스레드 대조군은 매 push 직후 pop하며, 스레드 간 전송의 버퍼 축적 패턴을 재현하지 않는다.
 
-`lost_update`는 payload도 atomic으로 만들어 UB 없이 두 생산자가 같은 자리를 고르는 상황을 강제한다.
-두 번 성공했다고 생각했지만 tail은 한 번만 전진한다. 살아남는 값은 스케줄에 따라 11 또는 22다.
+이 비교는 CAS 한 명령의 비용 측정이 아니다. 슬롯별 sequence, 메모리 배치, 공개/재사용 프로토콜도 다르다.
+4생산자+1소비자는 이 VM의 약 4 CPU quota를 초과한다. 다른 환경에서는 다시 측정해야 한다.
 
-`broken_spsc`는 같은 구조에서 실제 비원자 쓰기를 수행해 Miri의 data race 진단을 확인한다.
-일반 실행에서는 종료 코드 2로 거부한다. 별도 `broken-demo` feature가 필요하다.
-이 실패는 정상 14개 테스트와 섞지 않고 `scripts/check-miri.sh`가 진단 내용까지 확인한다.
+## 고의적인 오류 검사
 
-UB 실행은 속도 기준으로 쓰지 않는다. 정상 SPSC 1P와 MPSC 1P의 비교로 확장 설계의 비용을 보고,
-MPSC 2P/4P로 경합에 따른 변화를 본다.
+`lost_update`는 atomic payload로 두 생산자가 같은 자리를 고르는 상황을 강제한다.
+두 번 성공했다고 생각했지만 tail은 한 번만 전진한다.
+
+`broken_spsc`는 실제 비원자 쓰기를 수행하여 Miri의 data race 진단을 확인한다.
+이 예상 실패는 정상 17개 테스트와 분리되며, `scripts/check-miri.sh`가 진단 내용까지 확인한다.
+일반 실행은 종료 코드 2로 거부한다. 별도 `broken-demo` feature가 필요하다.

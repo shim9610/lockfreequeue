@@ -5,8 +5,7 @@ fn main() {
     {
         let list = List::new();
         stats = list.stats();
-        let local = list.register();
-        let guard = local.pin(); // always pin BEFORE loading shared pointers
+        let guard = list.pin(); // always pin BEFORE loading shared pointers
         list.push_front("B", &guard);
         list.push_front("A", &guard);
         println!("linked: {:?}", list.iter(&guard).collect::<Vec<_>>());
@@ -34,7 +33,7 @@ fn main() {
         list.clear(&guard);
         assert_eq!(stats.counts(), (2, 2, 0));
         println!("clear detached B too; pinned counts={:?}", stats.counts());
-    } // last guard, local handle, list/collector go away
-    println!("collector drained: {:?}", stats.counts());
+    } // last guard and list/domain go away
+    println!("domain drained: {:?}", stats.counts());
     assert_eq!(stats.counts(), (2, 2, 2));
 }

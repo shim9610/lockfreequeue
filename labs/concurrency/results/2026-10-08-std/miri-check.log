@@ -1,0 +1,40 @@
+   Compiling concurrency-lab v0.1.0 (/workspace/lockfreequeue/labs/concurrency)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.20s
+     Running unittests src/lib.rs (/workspace/skipmap-lab/target/queue-lab-miri/miri/x86_64-unknown-linux-gnu/debug/build/concurrency-lab/cc84e50d32d232fb/out/concurrency_lab-cc84e50d32d232fb)
+
+running 4 tests
+test delivery::tests::duplicate_does_not_hide_a_missing_value ... ok
+test delivery::tests::payload_uses_four_id_bits_and_sixty_counter_bits ... ok
+test mpsc::tests::a_later_publication_does_not_expose_an_unwritten_slot ... ok
+test mpsc::tests::sequence_numbers_cross_usize_wrap ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
+
+     Running tests/correctness.rs (/workspace/skipmap-lab/target/queue-lab-miri/miri/x86_64-unknown-linux-gnu/debug/build/concurrency-lab/e0aa4b4fa384185a/out/correctness-e0aa4b4fa384185a)
+
+running 13 tests
+test another_threads_guard_delays_destruction_after_clear ... ok
+test entries_can_outlive_guard_and_list_and_move_threads ... ok
+test list_concurrent_push_read_mark_unlink_and_clear ... ok
+test list_separates_mark_unlink_retire_and_finalize ... ok
+test marked_interior_node_is_eventually_reclaimed_by_clear ... ok
+test mpsc_consumer_can_be_dropped_before_producers ... ok
+test mpsc_full_empty_reuse_and_returned_ownership ... ok
+test mpsc_many_producers_larger_ring ... ok
+test mpsc_many_producers_tiny_ring ... ok
+test queues_support_zero_sized_values ... ok
+test rejects_a_guard_from_another_domain - should panic ... ok
+test spsc_concurrent_fifo ... ok
+test spsc_full_empty_reuse_and_drop ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.18s
+
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.01s
+     Running `/workspace/skipmap-lab/rustup/toolchains/nightly-2026-10-06-x86_64-unknown-linux-gnu/bin/cargo-miri runner /workspace/skipmap-lab/target/queue-lab-miri/miri/x86_64-unknown-linux-gnu/debug/list_walkthrough`
+linked: ["A", "B"]
+marked A; visible: ["B"]
+unlinked A; Entry still reads A; counts=(2, 0, 0)
+Entry released; Guard still reads A; counts=(2, 1, 0)
+clear detached B too; pinned counts=(2, 2, 0)
+domain drained: (2, 2, 2)
+Expected failure confirmed: broken_spsc has a data race (results/local/broken-spsc.log).

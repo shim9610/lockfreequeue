@@ -1,0 +1,32 @@
+   Compiling concurrency-lab v0.1.0 (/workspace/lockfreequeue/labs/concurrency)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.15s
+     Running `/workspace/skipmap-lab/rustup/toolchains/nightly-2026-10-06-x86_64-unknown-linux-gnu/bin/cargo-miri runner /workspace/skipmap-lab/target/queue-lab-miri/miri/x86_64-unknown-linux-gnu/debug/broken_spsc`
+error: Undefined Behavior: Data race detected between (1) non-atomic write on thread `unnamed-2` and (2) non-atomic write on thread `unnamed-1` at alloc224+0x8
+  --> src/bin/broken_spsc.rs:33:26
+   |
+33 |                 unsafe { *queue.slot.get() = value };
+   |                          ^^^^^^^^^^^^^^^^^^^^^^^^^ (2) just happened here
+   |
+help: and (1) occurred earlier here
+  --> src/bin/broken_spsc.rs:33:26
+   |
+33 |                 unsafe { *queue.slot.get() = value };
+   |                          ^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: this indicates a bug in the program: it performed an invalid operation, and caused Undefined Behavior
+   = help: see https://doc.rust-lang.org/nightly/reference/behavior-considered-undefined.html for further information
+   = note: this is on thread `unnamed-1`
+note: the current function got called indirectly due to this code
+  --> src/bin/broken_spsc.rs:29:13
+   |
+29 | /             scope.spawn(move || {
+30 | |                 let position = queue.tail.load(Ordering::Relaxed);
+31 | |                 queue.both_loaded.wait();
+...  |
+34 | |                 queue.tail.store(position + 1, Ordering::Release);
+35 | |             });
+   | |______________^
+
+note: some details are omitted, run with `MIRIFLAGS=-Zmiri-backtrace=full` for a verbose backtrace
+
+error: aborting due to 1 previous error
+

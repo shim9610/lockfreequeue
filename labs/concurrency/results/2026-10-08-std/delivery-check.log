@@ -1,0 +1,12 @@
+spsc: target_per_producer=100000 invalid=0
+  producer=0 received=100000 unique=100000 missing=0 duplicates=0
+mpsc: target_per_producer=100000 invalid=0
+  producer=0 received=100000 unique=100000 missing=0 duplicates=0
+  producer=1 received=100000 unique=100000 missing=0 duplicates=0
+  producer=2 received=100000 unique=100000 missing=0 duplicates=0
+  producer=3 received=100000 unique=100000 missing=0 duplicates=0
+broken_spsc_atomic_payload_model: target_per_producer=100000 invalid=0
+  producer=0 received=27432 unique=26856 missing=73144 duplicates=576
+  producer=1 received=28335 unique=27281 missing=72719 duplicates=1054
+  producer=2 received=28711 unique=27749 missing=72251 duplicates=962
+  producer=3 received=27849 unique=27184 missing=72816 duplicates=665

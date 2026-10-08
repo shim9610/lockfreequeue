@@ -6,3 +6,4 @@ cargo clippy --locked --all-targets --all-features -- -D warnings
 cargo test --locked --all-targets
 cargo run --locked --bin list_walkthrough
 cargo run --locked --bin lost_update
+cargo run --locked --bin delivery_check -- 10000 4

@@ -1,4 +1,8 @@
-use concurrency_lab::{list::List, mpsc, spsc};
+use concurrency_lab::{
+    delivery::{Tracker, decode, encode},
+    list::List,
+    mpsc, spsc,
+};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Barrier};
 
@@ -31,8 +35,7 @@ fn list_separates_mark_unlink_retire_and_finalize() {
     {
         let list = List::new();
         stats = list.stats();
-        let local = list.register();
-        let guard = local.pin();
+        let guard = list.pin();
         for id in 0..2 {
             list.push_front(
                 Tracked {
@@ -68,8 +71,7 @@ fn entries_can_outlive_guard_and_list_and_move_threads() {
     let entry = {
         let list = List::new();
         stats = list.stats();
-        let local = list.register();
-        let guard = local.pin();
+        let guard = list.pin();
         list.push_front(
             Tracked {
                 id: 0,
@@ -97,8 +99,7 @@ fn marked_interior_node_is_eventually_reclaimed_by_clear() {
     let list = List::new();
     let stats = list.stats();
     {
-        let local = list.register();
-        let guard = local.pin();
+        let guard = list.pin();
         list.push_front(1, &guard);
         list.mark_front(&guard);
         list.push_front(2, &guard);
@@ -120,9 +121,8 @@ fn list_concurrent_push_read_mark_unlink_and_clear() {
             let list = &list;
             let drops = &drops;
             scope.spawn(move || {
-                let local = list.register();
                 for i in 0..per_thread {
-                    let guard = local.pin();
+                    let guard = list.pin();
                     list.push_front(
                         Tracked {
                             id: producer * per_thread + i,
@@ -153,12 +153,11 @@ fn list_concurrent_push_read_mark_unlink_and_clear() {
 }
 
 #[test]
-#[should_panic(expected = "pin this list's collector")]
-fn rejects_a_guard_from_another_collector() {
+#[should_panic(expected = "pin this list's domain")]
+fn rejects_a_guard_from_another_domain() {
     let list = List::new();
-    let foreign = crossbeam_epoch::Collector::new();
-    let local = foreign.register();
-    list.push_front(1, &local.pin());
+    let foreign = concurrency_lab::reclaim::ReadDomain::default();
+    list.push_front(1, &foreign.pin());
 }
 
 #[test]
@@ -222,9 +221,9 @@ fn mpsc_consumer_can_be_dropped_before_producers() {
 
 fn concurrent_mpsc<const N: usize>() {
     let per_thread = if cfg!(miri) { 12 } else { 2_000 };
-    let (p, mut c) = mpsc::channel::<usize, N>();
+    let (p, mut c) = mpsc::channel::<u64, N>();
     let barrier = Barrier::new(5);
-    let mut seen = vec![false; 4 * per_thread];
+    let mut tracker = Tracker::new(4, per_thread);
     let mut expected = [0; 4];
     std::thread::scope(|scope| {
         for producer in 0..4 {
@@ -233,7 +232,7 @@ fn concurrent_mpsc<const N: usize>() {
             scope.spawn(move || {
                 barrier.wait();
                 for i in 0..per_thread {
-                    let mut value = producer * per_thread + i;
+                    let mut value = encode(producer, i as u64);
                     loop {
                         match p.try_push(value) {
                             Ok(()) => break,
@@ -247,21 +246,20 @@ fn concurrent_mpsc<const N: usize>() {
             });
         }
         barrier.wait();
-        for _ in 0..seen.len() {
+        for _ in 0..4 * per_thread {
             let value = loop {
                 if let Ok(value) = c.try_pop() {
                     break value;
                 }
                 std::hint::spin_loop();
             };
-            assert!(!seen[value], "duplicate {value}");
-            seen[value] = true;
-            let producer = value / per_thread;
-            assert_eq!(value % per_thread, expected[producer], "per-producer FIFO");
+            tracker.record(value);
+            let (producer, counter) = decode(value);
+            assert_eq!(counter, expected[producer], "per-producer FIFO");
             expected[producer] += 1;
         }
     });
-    assert!(seen.into_iter().all(|x| x));
+    assert!(tracker.is_complete());
     assert_eq!(c.try_pop(), Err(mpsc::PopError::Empty));
 }
 
@@ -343,4 +341,38 @@ fn queues_support_zero_sized_values() {
     assert!(p.try_push(()).is_err());
     assert_eq!(c.try_pop(), Some(()));
     assert_eq!(c.try_pop(), None);
+}
+
+#[test]
+fn another_threads_guard_delays_destruction_after_clear() {
+    let list = List::new();
+    let drops = counters(1);
+    list.push_front(
+        Tracked {
+            id: 0,
+            drops: drops.clone(),
+        },
+        &list.pin(),
+    );
+    let loaded = Barrier::new(2);
+    let cleared = Barrier::new(2);
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            let guard = list.pin();
+            let borrowed = list.iter(&guard).next().unwrap();
+            loaded.wait();
+            cleared.wait();
+            assert_eq!(drops[0].load(Ordering::Relaxed), 0);
+            assert_eq!(borrowed.id, 0);
+        });
+        loaded.wait();
+        {
+            let guard = list.pin();
+            list.clear(&guard);
+            guard.flush();
+        }
+        assert_eq!(drops[0].load(Ordering::Relaxed), 0);
+        cleared.wait();
+    });
+    exactly_once(&drops);
 }

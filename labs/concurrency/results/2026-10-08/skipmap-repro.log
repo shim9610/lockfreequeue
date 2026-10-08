@@ -1,8 +1,0 @@
-   Compiling crossbeam-skiplist v0.1.3 (https://github.com/crossbeam-rs/crossbeam?rev=099d0469efcfacb32527bd9451a4fb62586ae537#099d0469)
-   Compiling concurrency-lab v0.1.0 (/workspace/lockfreequeue/labs/concurrency)
-    Finished `release` profile [optimized] target(s) in 3.83s
-clear=false cleanup=false missing=[6]
-clear=true cleanup=false missing=[6]
-    Finished `release` profile [optimized] target(s) in 0.01s
-     Running `/workspace/skipmap-lab/target/stable/release/skipmap_leak --clear --cleanup`
-clear=true cleanup=true missing=[]
