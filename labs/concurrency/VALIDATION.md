@@ -3,7 +3,6 @@
 ## 2026-10-08 실행 환경
 
 - 원본 저장소 기준: `bfd96d016e434ec3c7914cef5ac3229c7eaae921`.
-- 작업 브랜치: `blog/crossbeam-list-mpsc`.
 - Debian 13, Linux 6.18.44, x86_64, KVM VM.
 - 표시된 CPU: Intel Xeon Platinum 8370C @ 2.80GHz, vCPU 5개.
 - cgroup CPU quota: `400000 100000` = 약 4 CPU 분량. 스레드 고정 없음.
@@ -40,7 +39,7 @@ ASan/TSan/Loom 및 다른 CPU 아키텍처 검증은 이 실험에서 실행하�
 - full일 때 값 반환, wraparound, ZST, 남은 비-Copy 값과 핸들의 파괴 순서.
 - 먼저 예약한 생산자가 멈추고 뒤 생산자가 공개했을 때 `Pending` 처리.
 
-실행 로그는 [결과 디렉터리](../results/2026-10-08/)에 있다.
+실행 로그는 [결과 디렉터리](results/2026-10-08/)에 있다.
 
 ## 기존 구현에서 별도로 확인한 것
 
@@ -87,7 +86,7 @@ cargo run --locked --release --bin queue_bench -- --items 3000000 --rounds 5
 | MPSC sequence ring | 2 | 6.723 | 148.743 | 123.728–153.130 |
 | MPSC sequence ring | 4 | 5.911 | 169.186 | 168.060–175.810 |
 
-[20회 원본 측정 CSV](../results/2026-10-08/queue-bench.csv).
+[20회 원본 측정 CSV](results/2026-10-08/queue-bench.csv).
 
 한 항목의 생산부터 소비까지를 1회로 센다. push/pop을 각각 1회로 세는 ops/sec가 아니다.
 측정에는 시작 barrier, 실패 시 재시도, consumer checksum 비용이 들어간다.
@@ -97,10 +96,10 @@ cargo run --locked --release --bin queue_bench -- --items 3000000 --rounds 5
 이 수치는 CAS 한 명령의 비용을 분리해서 측정한 것이 아니다. 슬롯별 sequence, 메모리 배치,
 공개/재사용 프로토콜, 경합, 스케줄링까지 함께 바뀐다. 동일 슬롯 수라도 MPSC의 메타데이터 때문에
 메모리 사용량은 더 많다. 특히 4생산자+1소비자는 이 VM의 CPU quota보다 실행 스레드가 많다.
-따라서 이 결과를 모든 MPSC의 일반적인 비용이나 독자 PC에서의 수치로 단정하지 않는다.
-블로그 게시 전 실제 사용할 머신에서 다시 측정할 수 있게 코드와 CSV를 함께 남긴다.
+따라서 이 결과를 모든 MPSC의 일반적인 비용이나 다른 PC에서의 수치로 단정하지 않는다.
+다른 환경에서는 동일 명령으로 다시 측정한다.
 
-## 잘못된 SPSC는 어떻게 비교하나
+## 오류 재현
 
 `lost_update`는 payload도 atomic으로 만들어 UB 없이 두 생산자가 같은 자리를 고르는 상황을 강제한다.
 두 번 성공했다고 생각했지만 tail은 한 번만 전진한다. 살아남는 값은 스케줄에 따라 11 또는 22다.

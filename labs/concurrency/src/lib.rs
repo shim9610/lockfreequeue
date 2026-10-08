@@ -1,4 +1,4 @@
-//! Small, runnable companions to the blog series; not a production queue library.
+//! Concurrent list and bounded queue experiments with correctness tests.
 pub mod list;
 pub mod mpsc;
 pub mod spsc;

@@ -1,8 +1,7 @@
 # Lock-Free Queue
 그냥 간단한 블로그 포스팅용 실험 입니다.
 
-후속 시리즈용 [Crossbeam 학습 예제와 MPSC 확장](labs/concurrency/README.md)은 별도 패키지에 있다.
-원래 SPSC 실험을 보존하면서 CAS·참조 수·epoch 설명, MPSC 정확성 검사와 비교 측정을 진행한다.
+[추가 동시성 실험](labs/concurrency/README.md): 연결 리스트, MPSC 링 버퍼, 재현 코드와 벤치마크.
 
 SPSC(Single Producer Single Consumer) Lock-Free Queue의 최적화 단계별 벤치마크 비교.
 
